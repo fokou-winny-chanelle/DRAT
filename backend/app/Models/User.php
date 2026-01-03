@@ -21,7 +21,20 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'role_id',
+        'location_id',
+        'status',
     ];
+
+    public function role()
+    {
+        return $this->belongsTo(Role::class);
+    }
+
+    public function location()
+    {
+        return $this->belongsTo(Location::class);
+    }
 
     /**
      * The attributes that should be hidden for serialization.
