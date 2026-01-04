@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             LocationSeeder::class,
             UserSeeder::class,
+            CategorySeeder::class,
         ]);
     }
 }
