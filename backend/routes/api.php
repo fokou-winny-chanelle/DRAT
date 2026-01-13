@@ -18,4 +18,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::apiResource('categories', \App\Http\Controllers\CategoryController::class);
     Route::apiResource('products', \App\Http\Controllers\ProductController::class);
+
+    Route::get('/stocks', [\App\Http\Controllers\StockController::class, 'index']);
+    Route::get('/stock-movements', [\App\Http\Controllers\StockController::class, 'movements']);
+    Route::post('/stock-adjustment', [\App\Http\Controllers\StockController::class, 'adjustment']);
 });
