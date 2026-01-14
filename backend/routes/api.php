@@ -22,4 +22,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/stocks', [\App\Http\Controllers\StockController::class, 'index']);
     Route::get('/stock-movements', [\App\Http\Controllers\StockController::class, 'movements']);
     Route::post('/stock-adjustment', [\App\Http\Controllers\StockController::class, 'adjustment']);
+
+    Route::apiResource('purchase-orders', \App\Http\Controllers\ProcurementController::class);
+    Route::post('/purchase-orders/{purchaseOrder}/receive', [\App\Http\Controllers\ProcurementController::class, 'receive']);
 });
