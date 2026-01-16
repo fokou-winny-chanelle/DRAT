@@ -27,4 +27,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/purchase-orders/{purchaseOrder}/receive', [\App\Http\Controllers\ProcurementController::class, 'receive']);
 
     Route::apiResource('sales', \App\Http\Controllers\SalesController::class)->only(['index', 'store', 'show']);
+
+    Route::apiResource('transfers', \App\Http\Controllers\TransferController::class);
+    Route::post('/transfers/{transferRequest}/approve', [\App\Http\Controllers\TransferController::class, 'approve']);
+    Route::post('/transfers/{transferRequest}/receive', [\App\Http\Controllers\TransferController::class, 'receive']);
 });
