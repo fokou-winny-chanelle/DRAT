@@ -31,4 +31,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('transfers', \App\Http\Controllers\TransferController::class);
     Route::post('/transfers/{transferRequest}/approve', [\App\Http\Controllers\TransferController::class, 'approve']);
     Route::post('/transfers/{transferRequest}/receive', [\App\Http\Controllers\TransferController::class, 'receive']);
+
+    Route::apiResource('production-requests', \App\Http\Controllers\ProductionController::class);
+    Route::post('/production-requests/{productionRequest}/approve', [\App\Http\Controllers\ProductionController::class, 'approve']);
+    Route::post('/production-requests/{productionRequest}/complete', [\App\Http\Controllers\ProductionController::class, 'complete']);
 });
