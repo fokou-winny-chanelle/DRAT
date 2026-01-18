@@ -35,4 +35,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('production-requests', \App\Http\Controllers\ProductionController::class);
     Route::post('/production-requests/{productionRequest}/approve', [\App\Http\Controllers\ProductionController::class, 'approve']);
     Route::post('/production-requests/{productionRequest}/complete', [\App\Http\Controllers\ProductionController::class, 'complete']);
+
+    Route::get('/reports/dashboard', [\App\Http\Controllers\ReportController::class, 'dashboard']);
+    Route::get('/reports/inventory', [\App\Http\Controllers\ReportController::class, 'inventoryReport']);
 });
