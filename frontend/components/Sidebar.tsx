@@ -32,6 +32,7 @@ export function Sidebar() {
         if (role === 'super_admin') {
             return [
                 { href: '/dashboard/admin', label: 'Dashboard', icon: LayoutDashboard },
+                { href: '/dashboard/products', label: 'Products', icon: Package },
                 { href: '/dashboard/inventory', label: 'Inventory', icon: Package },
                 { href: '/dashboard/sales', label: 'Sales', icon: ShoppingCart },
                 { href: '/dashboard/procurement', label: 'Procurement', icon: Truck },
