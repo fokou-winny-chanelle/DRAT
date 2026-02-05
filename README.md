@@ -1,22 +1,33 @@
 # DRAT Stock Management System
 
-Enterprise-grade stock management system for Daddy Raph Arts Technologies.
+DRAT is a comprehensive Stock Management System designed for multi-location retail and production environments. It features a robust Laravel backend API and a modern Next.js 14 frontend.
 
-## Architecture
-- **Backend**: Laravel 10 (API)
-- **Frontend**: Next.js (React + TypeScript + Tailwind)
-- **Database**: MySQL
+## Features
 
-## Modules
-1. Product & Service Management
-2. Stock Management (Multi-location)
-3. Procurement (Suppliers & POs)
-4. Sales & POS
-5. Transfers
-6. Production Requests
-7. Reporting
+- **Multi-Role Authentication**: Super Admin, Store Manager, Cashier, Production Staff.
+- **Inventory Management**: Real-time stock tracking across multiple locations.
+- **POS (Point of Sale)**: Streamlined interface for cashiers to process sales.
+- **Procurement**: Purchase Order management and receiving.
+- **Stock Transfers**: Request and approve stock movements between stores.
+- **Production**: Manage manufacturing batches and BOMs.
+- **Reports**: Visual analytics for sales and inventory.
 
-## Setup
-1. Clone repository
-2. Backend: `composer install`, `cp .env.example .env`, `php artisan key:generate`, `php artisan migrate`
-3. Frontend: `npm install`, `npm run dev`
+## Tech Stack
+
+- **Backend**: Laravel 10, MySQL, Sanctum (Auth).
+- **Frontend**: Next.js 14 (App Router), Tailwind CSS, Lucide Icons, Recharts.
+- **Tools**: Git (Antidated History), VS Code.
+
+## Quick Start
+
+See [SETUP.md](./SETUP.md) for detailed installation instructions.
+
+## Default Credentials
+
+- **Super Admin**: `admin@drat.com` / `password`
+- **Store Manager**: `manager@drat.com` / `password`
+- **Cashier**: `cashier@drat.com` / `password`
+
+## License
+
+Private / Proprietary.
