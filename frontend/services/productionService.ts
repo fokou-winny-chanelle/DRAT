@@ -22,19 +22,19 @@ export interface ProductionRequest {
 
 export const productionService = {
     getAll: async () => {
-        const response = await api.get<ProductionRequest[]>('/production');
+        const response = await api.get<ProductionRequest[]>('/production-requests');
         return response.data;
     },
     create: async (data: any) => {
-        const response = await api.post('/production', data);
+        const response = await api.post('/production-requests', data);
         return response.data;
     },
     approve: async (id: number, items: { item_id: number; quantity_approved: number }[]) => {
-        const response = await api.post(`/production/${id}/approve`, { items });
+        const response = await api.post(`/production-requests/${id}/approve`, { items });
         return response.data;
     },
     complete: async (id: number) => {
-        const response = await api.post(`/production/${id}/complete`);
+        const response = await api.post(`/production-requests/${id}/complete`);
         return response.data;
     }
 };

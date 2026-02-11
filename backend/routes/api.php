@@ -38,6 +38,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/production-requests/{productionRequest}/approve', [\App\Http\Controllers\ProductionController::class, 'approve']);
     Route::post('/production-requests/{productionRequest}/complete', [\App\Http\Controllers\ProductionController::class, 'complete']);
 
-    Route::get('/reports/dashboard', [\App\Http\Controllers\ReportController::class, 'dashboard']);
+    Route::get('/reports/dashboard', [\App\Http\Controllers\ReportController::class, 'dashboardStats']);
     Route::get('/reports/inventory', [\App\Http\Controllers\ReportController::class, 'inventoryReport']);
 });
