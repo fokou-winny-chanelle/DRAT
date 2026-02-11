@@ -19,18 +19,18 @@ class Sale extends Model
         'sale_date',
     ];
 
+    public function items()
+    {
+        return $this->hasMany(SaleItem::class);
+    }
+
     public function store()
     {
         return $this->belongsTo(Location::class, 'store_id');
     }
 
-    public function cashier()
+    public function user()
     {
-        return $this->belongsTo(User::class, 'user_id');
-    }
-
-    public function items()
-    {
-        return $this->hasMany(SaleItem::class);
+        return $this->belongsTo(User::class);
     }
 }
