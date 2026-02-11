@@ -1,29 +1,36 @@
 "use client"
 
-import api from '@/lib/axios';
-import { useRouter } from 'next/navigation';
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import api from "@/lib/axios";
+import { useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 interface User {
     id: number;
     name: string;
     email: string;
-    role: {
-        id: number;
+    role?: {
         name: string;
-        description: string;
     };
-    location_id: number | null;
+    location_id?: number;
+    location?: {
+        name: string;
+    };
 }
 
 interface AuthContextType {
     user: User | null;
-    login: (token: string, userData: User) => void;
-    logout: () => void;
     isLoading: boolean;
+    login: (token: string, userData: any) => void;
+    logout: () => void;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const AuthContext = createContext<AuthContextType>({
+    user: null,
+    isLoading: true,
+    login: () => {},
+    logout: () => {},
+});
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
@@ -31,63 +38,57 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const router = useRouter();
 
     useEffect(() => {
-        const token = localStorage.getItem('token');
-        const userData = localStorage.getItem('user');
-        
-        if (token && userData) {
-            setUser(JSON.parse(userData));
-        }
-        setIsLoading(false);
+        const initAuth = () => {
+             const token = localStorage.getItem('token');
+             const storedUser = localStorage.getItem('user');
+
+             if (token && storedUser) {
+                 setUser(JSON.parse(storedUser));
+             }
+             setIsLoading(false);
+        };
+        initAuth();
     }, []);
 
-    const login = (token: string, userData: User) => {
+    const login = (token: string, userData: any) => {
         localStorage.setItem('token', token);
         localStorage.setItem('user', JSON.stringify(userData));
         setUser(userData);
         
+        toast.success(`Welcome back, ${userData.name}!`);
+
         // Redirect based on role
-        switch (userData.role.name) {
-            case 'super_admin':
-                router.push('/dashboard/admin');
-                break;
-            case 'store_manager':
-                router.push('/dashboard/store');
-                break;
-            case 'cashier':
-                router.push('/pos');
-                break;
-            case 'production':
-                router.push('/production');
-                break;
-            default:
-                router.push('/');
+        if (userData.role?.name === 'super_admin') {
+            router.push('/dashboard/admin');
+        } else if (userData.role?.name === 'store_manager') {
+            router.push('/dashboard/store');
+        } else if (userData.role?.name === 'cashier') {
+            router.push('/pos');
+        } else if (userData.role?.name === 'production') {
+            router.push('/dashboard/production');
+        } else {
+            router.push('/dashboard');
         }
     };
 
     const logout = async () => {
         try {
-            await api.post('/logout');
-        } catch (error) {
-            console.error("Logout failed", error);
-        } finally {
-            localStorage.removeItem('token');
-            localStorage.removeItem('user');
-            setUser(null);
-            router.push('/login');
+            await api.post('/logout'); // Try to invalidate on server
+        } catch (e) {
+            console.error(e);
         }
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        setUser(null);
+        toast.info("Logged out successfully");
+        router.push('/login');
     };
 
     return (
-        <AuthContext.Provider value={{ user, login, logout, isLoading }}>
+        <AuthContext.Provider value={{ user, isLoading, login, logout }}>
             {children}
         </AuthContext.Provider>
     );
 }
 
-export function useAuth() {
-    const context = useContext(AuthContext);
-    if (context === undefined) {
-        throw new Error('useAuth must be used within an AuthProvider');
-    }
-    return context;
-}
+export const useAuth = () => useContext(AuthContext);
