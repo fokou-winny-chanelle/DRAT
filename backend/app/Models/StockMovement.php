@@ -10,15 +10,13 @@ class StockMovement extends Model
     use HasFactory;
 
     protected $fillable = [
-        'product_id',
-        'from_location_id',
-        'to_location_id',
-        'quantity',
-        'type',
-        'reference_type',
-        'reference_id',
-        'user_id',
-        'notes',
+        'product_id', 
+        'location_id', 
+        'quantity', 
+        'type', // adjustment, sale, purchase, transfer, production
+        'reason', 
+        'reference_id', 
+        'user_id'
     ];
 
     public function product()
@@ -26,23 +24,13 @@ class StockMovement extends Model
         return $this->belongsTo(Product::class);
     }
 
-    public function fromLocation()
+    public function location()
     {
-        return $this->belongsTo(Location::class, 'from_location_id');
-    }
-
-    public function toLocation()
-    {
-        return $this->belongsTo(Location::class, 'to_location_id');
+        return $this->belongsTo(Location::class);
     }
 
     public function user()
     {
         return $this->belongsTo(User::class);
-    }
-
-    public function reference()
-    {
-        return $this->morphTo();
     }
 }
