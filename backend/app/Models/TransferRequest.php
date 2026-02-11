@@ -14,7 +14,7 @@ class TransferRequest extends Model
         'to_store_id',
         'requested_by',
         'approved_by',
-        'status',
+        'status', // pending, approved, rejected, in_transit, completed, cancelled
         'notes',
     ];
 
