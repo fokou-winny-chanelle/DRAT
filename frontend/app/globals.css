@@ -1,29 +1,78 @@
-@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-@theme {
-  --color-drat-red: #B91C1C;
-  --color-drat-gold: #F59E0B;
-  --color-drat-dark: #1F2937;
-  --color-drat-light: #F3F4F6;
-  
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    /* Light Mode: White Background, Red/Gold Accents */
+    --background: 0 0% 100%;       /* #FFFFFF */
+    --foreground: 222 47% 11%;     /* #0f172a (Slate 900) */
+    
+    --card: 0 0% 100%;             /* #FFFFFF */
+    --card-foreground: 222 47% 11%;
+ 
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+ 
+    --primary: 348 83% 47%;        /* #dc2626 (Red 600) */
+    --primary-foreground: 210 40% 98%;
+ 
+    --secondary: 45 93% 47%;       /* #d97706 (Amber 600) */
+    --secondary-foreground: 222 47% 11%;
+ 
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+ 
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+ 
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 348 83% 47%;
+ 
+    --radius: 0.5rem;
+  }
+ 
+  .dark {
+    /* Dark Mode: Black/Slate Background, Red/Gold Accents */
+    --background: 222 47% 11%;     /* #0f172a (Slate 900) */
+    --foreground: 210 40% 98%;     /* #f8fafc (Slate 50) */
+ 
+    --card: 222 47% 11%;
+    --card-foreground: 210 40% 98%;
+ 
+    --popover: 222 47% 11%;
+    --popover-foreground: 210 40% 98%;
+ 
+    --primary: 348 83% 47%;        /* #dc2626 (Red 600) - Keep vibrant red */
+    --primary-foreground: 210 40% 98%;
+ 
+    --secondary: 45 93% 47%;       /* #d97706 (Amber 600) */
+    --secondary-foreground: 210 40% 98%;
+ 
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+ 
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
+ 
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+ 
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 348 83% 47%;
   }
 }
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+ 
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
 }
