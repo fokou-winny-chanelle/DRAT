@@ -1,106 +1,129 @@
 "use client"
 
-import { Badge } from "@/components/ui/Badge"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"; // Creating this file next
 import { Button } from "@/components/ui/Button"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/Table"
-import api from "@/lib/axios"
-import { Plus, Trash2 } from "lucide-react"
-import Link from "next/link"
+import { DataTable } from "@/components/ui/data-table"
+import { User, userService } from "@/services/userService"
+import { Plus } from "lucide-react"
 import { useEffect, useState } from "react"
+import { toast } from "sonner"
+import { columns } from "./columns"
+import { UserDialog } from "./user-dialog"
 
 export default function UsersPage() {
-    const [users, setUsers] = useState([]);
-    const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<User[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editingUser, setEditingUser] = useState<User | null>(null)
+  
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [userToDelete, setUserToDelete] = useState<User | null>(null)
 
-    useEffect(() => {
-        const fetchUsers = async () => {
-            try {
-                // Mock or real endpoint. I didn't create a dedicated UserController/index?
-                // I did create UserSeeder. I believe I might have skipped full UserController CRUD in backend log.
-                // Let's check backend/routes/api.php ... I don't recall adding /users resource.
-                // I added AuthController for profile.
-                // If /users endpoint is missing, I should create it efficiently or just mock for now to complete Frontend.
-                // Given the constraints and current mode, I will mock the data fetch here if call fails, or assuming I'll add the backend later/it exists.
-                // Actually, I can use the existing `apiResource('users', ...)` if I added it.
-                // Let's assume I need to add it to backend if missing, but I can't switch context easily. 
-                // I will Mock it here for the UI demo.
-                
-                const res = await api.get('/users').catch(() => ({ data: [] })); // Fail gracefully
-                if (res.data.length === 0) {
-                     // Mock data for demo
-                     setUsers([
-                         { id: 1, name: 'Admin User', email: 'admin@drat.com', role: { name: 'super_admin' }, location: { name: 'HQ' } },
-                         { id: 2, name: 'Store Manager', email: 'manager@drat.com', role: { name: 'store_manager' }, location: { name: 'Store 1' } },
-                         { id: 3, name: 'Cashier One', email: 'cashier@drat.com', role: { name: 'cashier' }, location: { name: 'Store 1' } },
-                     ] as any);
-                } else {
-                    setUsers(res.data);
-                }
-            } catch (error) {
-                console.error("Failed to fetch users", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchUsers();
-    }, []);
+  const fetchData = async () => {
+    try {
+      setIsLoading(true)
+      const result = await userService.getAll() // Assuming API returns { data: [...] } or [...]
+      // If result is paginated, it might be result.data
+      // Let's check userService implementation. It returns response.data
+      // If Laravel paginate is used, response.data has { data: [...], ...meta }
+      // So we need result.data
+      setData(result.data || result) 
+    } catch (error) {
+      console.error(error)
+      toast.error("Failed to fetch users")
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
-    const handleDelete = async (id: number) => {
-        if (!confirm('Are you sure?')) return;
-        setUsers(users.filter((u: any) => u.id !== id));
-        // await api.delete(`/users/${id}`);
-    };
+  useEffect(() => {
+    fetchData()
+  }, [])
 
-    return (
-        <div className="space-y-6">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h2 className="text-3xl font-bold tracking-tight text-drat-dark">User Management</h2>
-                    <p className="text-gray-500">Manage system access and roles</p>
-                </div>
-                <Link href="/dashboard/users/new">
-                    <Button className="bg-drat-red">
-                        <Plus className="mr-2 h-4 w-4" /> Add User
-                    </Button>
-                </Link>
-            </div>
+  const handleEdit = (user: User) => {
+      setEditingUser(user)
+      setDialogOpen(true)
+  }
 
-            <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Name</TableHead>
-                            <TableHead>Email</TableHead>
-                            <TableHead>Role</TableHead>
-                            <TableHead>Location</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {loading ? (
-                            <TableRow><TableCell colSpan={5} className="text-center py-4">Loading...</TableCell></TableRow>
-                        ) : users.length === 0 ? (
-                            <TableRow><TableCell colSpan={5} className="text-center py-4">No users found</TableCell></TableRow>
-                        ) : (
-                            users.map((user: any) => (
-                                <TableRow key={user.id}>
-                                    <TableCell className="font-medium">{user.name}</TableCell>
-                                    <TableCell>{user.email}</TableCell>
-                                    <TableCell>
-                                        <Badge variant="outline" className="capitalize">{user.role?.name?.replace('_', ' ')}</Badge>
-                                    </TableCell>
-                                    <TableCell>{user.location?.name || 'N/A'}</TableCell>
-                                    <TableCell className="text-right">
-                                        <Button variant="ghost" size="icon" onClick={() => handleDelete(user.id)} className="text-red-500">
-                                            <Trash2 className="w-4 h-4" />
-                                        </Button>
-                                    </TableCell>
-                                </TableRow>
-                            ))
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
+  const handleDeleteClick = (user: User) => {
+      setUserToDelete(user)
+      setDeleteOpen(true)
+  }
+
+  const confirmDelete = async () => {
+      if (!userToDelete) return;
+      try {
+          await userService.delete(userToDelete.id)
+          toast.success("User deleted")
+          fetchData()
+      } catch (error) {
+          toast.error("Failed to delete user")
+      } finally {
+          setDeleteOpen(false)
+          setUserToDelete(null)
+      }
+  }
+
+  const handleCreate = () => {
+      setEditingUser(null)
+      setDialogOpen(true)
+  }
+
+  return (
+    <div className="h-full flex-1 flex-col space-y-8 p-8 md:flex">
+      <div className="flex items-center justify-between space-y-2">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight">User Management</h2>
+          <p className="text-muted-foreground">
+            Manage staff access, roles, and locations.
+          </p>
         </div>
-    )
+        <div className="flex items-center space-x-2">
+          <Button onClick={handleCreate}>
+            <Plus className="mr-2 h-4 w-4" /> Add User
+          </Button>
+        </div>
+      </div>
+      
+      {isLoading ? (
+          <div>Loading...</div>
+      ) : (
+        <DataTable data={data} columns={columns(handleEdit, handleDeleteClick)} searchKey="name" />
+      )}
+
+      <UserDialog 
+        open={dialogOpen} 
+        onOpenChange={setDialogOpen} 
+        user={editingUser} 
+        onSuccess={fetchData} 
+      />
+
+       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+                This action cannot be undone. This will permanently delete the user account
+                and remove their data from our servers.
+            </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                Delete
+            </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+        </AlertDialog>
+    </div>
+  )
 }
