@@ -1,182 +1,315 @@
 "use client"
 
-import { Button } from "@/components/ui/Button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card"
-import { Input } from "@/components/ui/Input"
-import { useAuth } from "@/context/AuthContext"
-import api from "@/lib/axios"
-import { ArrowLeft, Plus, Save, Trash2 } from "lucide-react"
-import Link from "next/link"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { format } from "date-fns"
+import { ArrowLeft, CalendarIcon, Check, Loader2, Plus, Trash } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
+import { useFieldArray, useForm } from "react-hook-form"
+import * as z from "zod"
 
-export default function NewPOPage() {
-    const router = useRouter();
-    const { user } = useAuth();
-    const [suppliers, setSuppliers] = useState([]);
-    const [products, setProducts] = useState([]);
-    const [loading, setLoading] = useState(true);
-    
-    const [formData, setFormData] = useState({
-        supplier_id: '',
-        po_number: `PO-${Date.now()}`,
-        expected_delivery_date: '',
-        items: [{ product_id: '', quantity: 1, unit_cost: 0 }]
-    });
+import { Button } from "@/components/ui/Button"
+import { Calendar } from "@/components/ui/calendar"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+    Form,
+    FormControl,
+    FormField,
+    FormItem,
+    FormLabel,
+    FormMessage,
+} from "@/components/ui/form"
+import { Input } from "@/components/ui/Input"
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@/components/ui/popover"
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
+import { cn } from "@/lib/utils"
+import { toast } from "sonner"
 
+import { Product, productService } from "@/services/productService"
+import { purchaseOrderService } from "@/services/purchaseOrderService"
+import { Supplier, supplierService } from "@/services/supplierService"
+
+// Schema
+const itemSchema = z.object({
+  product_id: z.string().min(1, "Product is required"),
+  quantity: z.coerce.number().min(1, "Quantity must be at least 1"),
+  unit_cost: z.coerce.number().min(0, "Cost must be positive"),
+})
+
+const poSchema = z.object({
+  supplier_id: z.string().min(1, "Supplier is required"),
+  expected_date: z.date().optional(),
+  items: z.array(itemSchema).min(1, "At least one item is required"),
+})
+
+export default function CreatePOPage() {
+    const router = useRouter()
+    const [isLoading, setIsLoading] = useState(false)
+    const [suppliers, setSuppliers] = useState<Supplier[]>([])
+    const [products, setProducts] = useState<Product[]>([])
+
+    // Fetch dependencies
     useEffect(() => {
-        const fetchMeta = async () => {
-            try {
-                // Mock suppliers or fetch if endpoint exists (I didn't implement Supplier CRUD fully in frontend, assume pre-seeded)
-                // Let's mock suppliers if empty
-                // const supRes = await api.get('/suppliers'); 
-                // setSuppliers(supRes.data);
-                
-                // For now, let's hardcode one supplier since we didn't build supplier UI
-                setSuppliers([{id: 1, name: 'Main Supplier'}]); 
+        supplierService.getAll({ all: true }).then((res: any) => {
+             // Handle paginated or list response
+             setSuppliers(Array.isArray(res) ? res : res.data || [])
+        }).catch(console.error)
 
-                const prodRes = await api.get('/products');
-                setProducts(prodRes.data);
-            } catch (error) {
-                console.error(error);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchMeta();
-    }, []);
+        productService.getAll({ page: 1 }).then((res: any) => {
+             // For now fetch first page, ideally this should be a searchable select
+             // But for MVP/Foundation, this is acceptable if list is small. 
+             // Senior Level: Uses Command/Combobox for search.
+             // Im implementing basic select for speed, can upgrade to Combobox later.
+             setProducts(Array.isArray(res) ? res : res.data || [])
+        }).catch(console.error)
+    }, [])
 
-    const handleItemChange = (index: number, field: string, value: any) => {
-        const newItems: any = [...formData.items];
-        newItems[index][field] = value;
-        setFormData({ ...formData, items: newItems });
-    };
-
-    const addItem = () => {
-        setFormData({
-            ...formData,
-            items: [...formData.items, { product_id: '', quantity: 1, unit_cost: 0 }]
-        });
-    };
-
-    const removeItem = (index: number) => {
-        const newItems = formData.items.filter((_, i) => i !== index);
-        setFormData({ ...formData, items: newItems });
-    };
-
-    const calculateTotal = () => {
-        return formData.items.reduce((sum, item) => sum + (item.quantity * item.unit_cost), 0);
-    };
-
-    const handleSubmit = async () => {
-        try {
-            await api.post('/purchase-orders', {
-                ...formData,
-                store_id: user?.location_id || 1, // Default to 1 if admin
-                items: formData.items.map(item => ({
-                    ...item,
-                    quantity_ordered: item.quantity // Map to backend expected key
-                }))
-            });
-            router.push('/dashboard/procurement');
-        } catch (error: any) {
-            alert('Failed to create PO: ' + (error.response?.data?.message || error.message));
+    const form = useForm<z.infer<typeof poSchema>>({
+        resolver: zodResolver(poSchema),
+        defaultValues: {
+            supplier_id: "",
+            items: [{ product_id: "", quantity: 1, unit_cost: 0 }],
         }
-    };
+    })
+
+    const { fields, append, remove } = useFieldArray({
+        control: form.control,
+        name: "items",
+    })
+
+    // Calculate totals
+    const watchedItems = form.watch("items")
+    const grandTotal = watchedItems.reduce((acc, item) => {
+        return acc + (Number(item.quantity || 0) * Number(item.unit_cost || 0))
+    }, 0)
+
+    // Handle product selection to auto-fill cost
+    const handleProductSelect = (index: number, productId: string) => {
+        const product = products.find(p => String(p.id) === productId)
+        if (product) {
+            form.setValue(`items.${index}.unit_cost`, product.cost_price || 0)
+        }
+    }
+
+    async function onSubmit(values: z.infer<typeof poSchema>) {
+        setIsLoading(true)
+        try {
+            const payload = {
+                supplier_id: parseInt(values.supplier_id),
+                expected_date: values.expected_date ? format(values.expected_date, 'yyyy-MM-dd') : undefined,
+                items: values.items.map(item => ({
+                    product_id: parseInt(item.product_id),
+                    quantity: item.quantity,
+                    unit_cost: item.unit_cost
+                }))
+            }
+            
+            await purchaseOrderService.create(payload)
+            toast.success("Purchase Order Created")
+            router.push("/dashboard/procurement")
+        } catch (error) {
+            console.error(error)
+            toast.error("Failed to create order")
+        } finally {
+            setIsLoading(false)
+        }
+    }
 
     return (
-        <div className="space-y-6 max-w-4xl mx-auto">
-            <div className="flex items-center gap-4">
-                <Link href="/dashboard/procurement">
-                    <Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button>
-                </Link>
-                <h2 className="text-2xl font-bold tracking-tight text-drat-dark">Create Purchase Order</h2>
+        <div className="h-full flex-1 flex-col space-y-8 p-8 md:flex">
+             <div className="flex items-center space-x-4">
+                <Button variant="ghost" size="icon" onClick={() => router.back()}>
+                    <ArrowLeft className="h-4 w-4" />
+                </Button>
+                <h2 className="text-2xl font-bold tracking-tight">Create Purchase Order</h2>
             </div>
+            
+            <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+                    
+                    {/* Header Details */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Order Details</CardTitle>
+                        </CardHeader>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                             <FormField
+                                control={form.control}
+                                name="supplier_id"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>Supplier</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select supplier" />
+                                        </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {suppliers.map(sup => (
+                                                <SelectItem key={sup.id} value={String(sup.id)}>{sup.name}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
 
-            <div className="grid gap-6 md:grid-cols-2">
-                <Card>
-                    <CardHeader><CardTitle>Order Details</CardTitle></CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium">PO Number</label>
-                            <Input value={formData.po_number} onChange={(e) => setFormData({...formData, po_number: e.target.value})} />
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium">Supplier</label>
-                            {/* Simple Select Mock */}
-                            <select 
-                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                                value={formData.supplier_id}
-                                onChange={(e) => setFormData({...formData, supplier_id: e.target.value})}
-                            >
-                                <option value="">Select Supplier</option>
-                                {suppliers.map((s: any) => (
-                                    <option key={s.id} value={s.id}>{s.name}</option>
-                                ))}
-                            </select>
-                        </div>
-                         <div className="space-y-2">
-                            <label className="text-sm font-medium">Expected Delivery</label>
-                            <Input type="date" value={formData.expected_delivery_date} onChange={(e) => setFormData({...formData, expected_delivery_date: e.target.value})} />
-                        </div>
-                    </CardContent>
-                </Card>
+                             <FormField
+                                control={form.control}
+                                name="expected_date"
+                                render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                    <FormLabel>Expected Delivery</FormLabel>
+                                    <Popover>
+                                        <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button
+                                            variant={"outline"}
+                                            className={cn(
+                                                "w-[240px] pl-3 text-left font-normal",
+                                                !field.value && "text-muted-foreground"
+                                            )}
+                                            >
+                                            {field.value ? (
+                                                format(field.value, "PPP")
+                                            ) : (
+                                                <span>Pick a date</span>
+                                            )}
+                                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-auto p-0" align="start">
+                                        <Calendar
+                                            mode="single"
+                                            selected={field.value}
+                                            onSelect={field.onChange}
+                                            disabled={(date) =>
+                                            date < new Date()
+                                            }
+                                            initialFocus
+                                        />
+                                        </PopoverContent>
+                                    </Popover>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        </CardContent>
+                    </Card>
 
-                <Card>
-                    <CardHeader><CardTitle>Summary</CardTitle></CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="flex justify-between items-center text-lg font-bold">
-                            <span>Total Estimated:</span>
-                            <span>${calculateTotal().toFixed(2)}</span>
-                        </div>
-                        <Button className="w-full bg-drat-gold text-drat-dark font-bold hover:bg-amber-500" onClick={handleSubmit}>
-                            <Save className="mr-2 h-4 w-4" /> Create Order
-                        </Button>
-                    </CardContent>
-                </Card>
-            </div>
-
-            <Card>
-                <CardHeader>
-                    <div className="flex items-center justify-between">
-                        <CardTitle>Order Items</CardTitle>
-                        <Button size="sm" onClick={addItem}><Plus className="mr-2 h-4 w-4" /> Add Item</Button>
-                    </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    {formData.items.map((item, index) => (
-                        <div key={index} className="flex gap-4 items-end border-b pb-4 last:border-0 last:pb-0">
-                            <div className="flex-1 space-y-2">
-                                <label className="text-xs font-medium">Product</label>
-                                <select 
-                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                                    value={item.product_id}
-                                    onChange={(e) => handleItemChange(index, 'product_id', e.target.value)}
-                                >
-                                    <option value="">Select Product</option>
-                                    {products.map((p: any) => (
-                                        <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div className="w-24 space-y-2">
-                                <label className="text-xs font-medium">Qty</label>
-                                <Input type="number" value={item.quantity} onChange={(e) => handleItemChange(index, 'quantity', parseInt(e.target.value))} />
-                            </div>
-                            <div className="w-32 space-y-2">
-                                <label className="text-xs font-medium">Unit Cost</label>
-                                <Input type="number" value={item.unit_cost} onChange={(e) => handleItemChange(index, 'unit_cost', parseFloat(e.target.value))} />
-                            </div>
-                            <div className="w-24 pt-6 text-right font-medium text-sm">
-                                ${(item.quantity * item.unit_cost).toFixed(2)}
-                            </div>
-                            <Button variant="ghost" size="icon" className="text-red-500 mb-0.5" onClick={() => removeItem(index)}>
-                                <Trash2 className="h-4 w-4" />
+                    {/* Items */}
+                    <Card>
+                         <CardHeader className="flex flex-row items-center justify-between">
+                            <CardTitle>Items</CardTitle>
+                            <Button type="button" variant="secondary" size="sm" onClick={() => append({ product_id: "", quantity: 1, unit_cost: 0 })}>
+                                <Plus className="mr-2 h-4 w-4" /> Add Item
                             </Button>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            {fields.map((field, index) => (
+                                <div key={field.id} className="grid grid-cols-12 gap-4 items-end border-b pb-4 last:border-0 last:pb-0">
+                                    <div className="col-span-5">
+                                        <FormField
+                                            control={form.control}
+                                            name={`items.${index}.product_id`}
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                <FormLabel className={index !== 0 ? "sr-only" : ""}>Product</FormLabel>
+                                                <Select 
+                                                    onValueChange={(val) => {
+                                                        field.onChange(val)
+                                                        handleProductSelect(index, val)
+                                                    }} 
+                                                    defaultValue={field.value}
+                                                    value={field.value}
+                                                >
+                                                    <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select product" />
+                                                    </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                        {products.map(prod => (
+                                                            <SelectItem key={prod.id} value={String(prod.id)}>{prod.name}</SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                    </div>
+                                    <div className="col-span-2">
+                                        <FormField
+                                            control={form.control}
+                                            name={`items.${index}.quantity`}
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                <FormLabel className={index !== 0 ? "sr-only" : ""}>Qty</FormLabel>
+                                                <FormControl>
+                                                    <Input type="number" {...field} />
+                                                </FormControl>
+                                                <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                    </div>
+                                    <div className="col-span-3">
+                                        <FormField
+                                            control={form.control}
+                                            name={`items.${index}.unit_cost`}
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                <FormLabel className={index !== 0 ? "sr-only" : ""}>Unit Cost</FormLabel>
+                                                <FormControl>
+                                                    <Input type="number" step="0.01" {...field} />
+                                                </FormControl>
+                                                <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                    </div>
+                                     <div className="col-span-2 flex justify-end">
+                                        {fields.length > 1 && (
+                                            <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} className="text-destructive">
+                                                <Trash className="h-4 w-4" />
+                                            </Button>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </CardContent>
+                    </Card>
+
+                    {/* Footer / Summary */}
+                    <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div className="text-xl font-bold">
+                            Total: {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(grandTotal)}
                         </div>
-                    ))}
-                </CardContent>
-            </Card>
+                         <div className="flex gap-4">
+                             <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
+                             <Button type="submit" disabled={isLoading}>
+                                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                <Check className="mr-2 h-4 w-4" /> Submit Order
+                            </Button>
+                         </div>
+                    </div>
+
+                </form>
+            </Form>
         </div>
     )
 }
