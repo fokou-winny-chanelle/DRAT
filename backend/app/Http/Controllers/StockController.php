@@ -4,29 +4,41 @@ namespace App\Http\Controllers;
 
 use App\Models\Stock;
 use App\Models\StockMovement;
+use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 
 class StockController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Stock::with(['product', 'location']);
+        // Return aggregated stock by product
+        // or detailed stock by location if requested
         
+        $query = Stock::with(['product', 'location']);
+
         if ($request->has('location_id')) {
             $query->where('location_id', $request->location_id);
         }
 
-        return $query->get();
+        if ($request->has('product_id')) {
+            $query->where('product_id', $request->product_id);
+        }
+
+        return $query->paginate(15);
     }
 
     public function movements(Request $request)
     {
-        $query = StockMovement::with(['product', 'fromLocation', 'toLocation', 'user'])
-            ->latest();
+        $query = StockMovement::with(['product', 'location', 'user'])->latest();
 
         if ($request->has('product_id')) {
             $query->where('product_id', $request->product_id);
+        }
+
+        if ($request->has('type')) {
+            $query->where('type', $request->type);
         }
 
         return $query->paginate(20);
@@ -36,35 +48,42 @@ class StockController extends Controller
     {
         $validated = $request->validate([
             'product_id' => 'required|exists:products,id',
-            'location_id' => 'required|exists:locations,id',
-            'quantity' => 'required|integer', // Absolute quantity to set or relative change? Let's say Adjustment adds/subtracts.
-            // Actually, for robust stock, usually we have 'Physical Count' (Set absolute) or 'Adjustment' (Add/Sub).
-            // Let's implement 'Adjustment' as Add/Sub for now, or 'Set' if type is 'count'.
-            'type' => 'required|in:adjustment,damage,return',
-            'notes' => 'nullable|string',
+            'type' => 'required|in:in,out', // 'in' adds, 'out' removes
+            'quantity' => 'required|integer|min:1',
+            'reason' => 'required|string',
+            'location_id' => 'nullable|exists:locations,id'
         ]);
 
-        return DB::transaction(function () use ($validated, $request) {
+        $locationId = $validated['location_id'] ?? 1; // Default to main store or user's location
+
+        return DB::transaction(function () use ($validated, $locationId) {
             $stock = Stock::firstOrCreate(
-                ['product_id' => $validated['product_id'], 'location_id' => $validated['location_id']],
+                ['product_id' => $validated['product_id'], 'location_id' => $locationId],
                 ['quantity' => 0]
             );
 
-            // Create movement
+            if ($validated['type'] === 'in') {
+                $stock->increment('quantity', $validated['quantity']);
+            } else {
+                if ($stock->quantity < $validated['quantity']) {
+                    return response()->json(['message' => 'Insufficient stock'], 400); 
+                    // In some audits you might want to allow negative stock correction, but let's be strict for now
+                }
+                $stock->decrement('quantity', $validated['quantity']);
+            }
+
+            // Log movement
             StockMovement::create([
                 'product_id' => $validated['product_id'],
-                'from_location_id' => ($validated['quantity'] < 0) ? $validated['location_id'] : null,
-                'to_location_id' => ($validated['quantity'] > 0) ? $validated['location_id'] : null,
+                'location_id' => $locationId,
+                'user_id' => Auth::id() ?? 1,
+                'type' => $validated['type'] === 'in' ? 'audit' : 'audit', // mark as audit adjustment
                 'quantity' => $validated['quantity'],
-                'type' => $validated['type'],
-                'user_id' => $request->user()->id,
-                'notes' => $validated['notes'],
+                'reason' => $validated['reason'],
+                'reference_id' => null
             ]);
 
-            // Update stock
-            $stock->increment('quantity', $validated['quantity']);
-
-            return $stock;
+            return response()->json(['message' => 'Stock adjusted successfully', 'stock' => $stock]);
         });
     }
 }

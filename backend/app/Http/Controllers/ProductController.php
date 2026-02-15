@@ -25,7 +25,15 @@ class ProductController extends Controller
             'fixed_price' => 'nullable|numeric|min:0',
             'minimum_price' => 'nullable|numeric|min:0',
             'status' => 'boolean',
+            'image' => 'nullable|image|max:2048', // 2MB Max
         ]);
+
+        if ($request->hasFile('image')) {
+            $path = $request->file('image')->store('products', 'public');
+            $validated['image_path'] = '/storage/' . $path;
+        }
+
+        unset($validated['image']); // Remove from array before creating model if not in fillable
 
         return Product::create($validated);
     }
@@ -48,7 +56,18 @@ class ProductController extends Controller
             'fixed_price' => 'nullable|numeric|min:0',
             'minimum_price' => 'nullable|numeric|min:0',
             'status' => 'boolean',
+            'image' => 'nullable|image|max:2048',
         ]);
+
+        if ($request->hasFile('image')) {
+            // Optional: Delete old image
+            // if ($product->image_path) Storage::disk('public')->delete(...)
+            
+            $path = $request->file('image')->store('products', 'public');
+            $validated['image_path'] = '/storage/' . $path;
+        }
+        
+        unset($validated['image']);
 
         $product->update($validated);
         return $product;
